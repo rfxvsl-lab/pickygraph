@@ -3,6 +3,14 @@ import { getDbClient } from '../../../../../lib/db';
 import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 
+// Public origin for OAuth redirects. Behind the reverse proxy, req.url's
+// origin resolves to the internal server address (localhost:3000), which
+// Google rejects (redirect_uri_mismatch). Always use the public domain.
+function publicOrigin(): string {
+  const domain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'favora.pics';
+  return `https://${domain}`;
+}
+
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
@@ -10,7 +18,7 @@ export async function GET(req: Request) {
     const error = url.searchParams.get('error');
 
     if (error) {
-      return NextResponse.redirect(`${url.origin}/login?error=Google_Auth_Error`);
+      return NextResponse.redirect(`${publicOrigin()}/login?error=Google_Auth_Error`);
     }
 
     if (!code) {
@@ -27,10 +35,10 @@ export async function GET(req: Request) {
 
     if (!clientId || !clientSecret) {
        console.error("Missing Google Client ID or Secret in environment variables.");
-       return NextResponse.redirect(`${url.origin}/login?error=Server_Configuration_Error`);
+       return NextResponse.redirect(`${publicOrigin()}/login?error=Server_Configuration_Error`);
     }
 
-    const redirectUri = `${url.origin}/api/auth/google/callback`;
+    const redirectUri = `${publicOrigin()}/api/auth/google/callback`;
 
     const oAuth2Client = new OAuth2Client(
       clientId,
@@ -81,7 +89,7 @@ export async function GET(req: Request) {
         { expiresIn: '7d' }
       );
 
-      return NextResponse.redirect(`${url.origin}/auth-success?token=${token}`);
+      return NextResponse.redirect(`${publicOrigin()}/auth-success?token=${token}`);
       
     } else {
       // New User - Redirect to Complete Profile
@@ -92,12 +100,12 @@ export async function GET(req: Request) {
         { expiresIn: '1h' }
       );
 
-      return NextResponse.redirect(`${url.origin}/complete-profile?temp_token=${tempToken}`);
+      return NextResponse.redirect(`${publicOrigin()}/complete-profile?temp_token=${tempToken}`);
     }
 
   } catch (e: any) {
     console.error("Google Auth Callback Error:", e);
     const url = new URL(req.url);
-    return NextResponse.redirect(`${url.origin}/login?error=Google_Callback_Failed`);
+    return NextResponse.redirect(`${publicOrigin()}/login?error=Google_Callback_Failed`);
   }
 }
